@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en-US" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes on Software Factories &mdash; Blog</title>
+<meta name="theme-color" content="#f6f6f3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="../../../static/tokens.css" type="text/css">
+<link rel="stylesheet" href="../../../static/theme.css" type="text/css">
+<link rel="alternate" type="application/rss+xml" title="Vlad&#x27;s Tech Blog" href="../../../rss.xml">
+<link rel="shortcut icon" href="../../../static/icon.ico" />
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to content</a>
+<header class="site-header container">
+<a class="brand" href="https://vladris.com">Vlad Rișcuția</a>
+<nav aria-label="Main navigation">
+<a href="https://vladris.com/writings/index.html">Writings</a>
+<a href="../../../index.html" aria-current="page">Blog</a>
+<a href="https://www.linkedin.com/in/vladris">Resume</a>
+</nav>
+</header>
+<main class="container post" id="post">
+<p class="post-date"><time datetime="2026-11-22">November 22, 2026</time></p>
+<article class="prose">
+<h1>Notes on Software Factories</h1>
+
+<p>I recently set a swarm of agents loose on a new project. The agents turned out
+to be the easy part. The first things to break were the human parts of the
+system: a couple of central files every agent kept touching, and a merge policy
+that wanted a human to prove they were present every time <code>main</code> moved.</p>
+
+<p>I&#39;m seeing the same pattern everywhere, in my own work and in what others are
+publishing. Writing code is no longer the bottleneck. The system around it is:
+documentation, validation, source control, review, CI. All of it was built for
+humans, and all of it needs rethinking.</p>
+
+<p>We want to build <em>software factories</em>, setups where autonomous agents can run
+continuously and produce correct code with minimal supervision.</p>
+
+<p>OpenAI published the <a href="https://openai.com/index/harness-engineering/">Harness
+engineering</a> article on the topic
+a long time ago (February 2026!). The highlights:</p>
+
+<ul>
+<li>The lack of hands-on human coding introduced a different kind of engineering
+work, focused on systems, scaffolding, and leverage.</li>
+<li>[The] human engineers’ goal was making it possible for an agent to reason
+about the full business domain directly from the repository itself.</li>
+<li>As Codex’s throughput increased, many conventional engineering norms became
+counterproductive.</li>
+</ul>
+
+<p>The principles and challenges hold. Software engineers now focus on the system,
+setting up the right quality gates and guardrails for agentic work. Information
+needs to be available and easily discoverable by agents. Human-centric
+engineering systems no longer work.</p>
+
+<p>The <a href="https://www.anthropic.com/research/redesigning-source-control">Redesigning source control at
+Anthropic</a>
+article explains how git no longer scaled with Anthropic&#39;s agent throughput.
+With agents merging thousands of changes per day, the infrastructure built
+around human-typed code and long review cycles started to crack.</p>
+
+<p>Agentic coding is also the reason GitHub went through a period of outages
+everyone complained about. GitHub is engineering systems at global scale. They
+ran into the same orders-of-magnitude increase in input.</p>
+
+<p>Software factories like this have been successfully employed in other major
+projects. Here are a couple from Microsoft: <a href="https://commandline.microsoft.com/how-we-built-copilot-cowork-python-to-rust-migration/">Lessons from building Copilot
+Cowork</a>
+and <a href="https://github.blog/ai-and-ml/generative-ai/migrating-the-github-copilot-runtime-to-rust-using-copilot/">Migrating the GitHub Copilot runtime to
+Rust</a>.</p>
+
+<p>The first one, Cowork, shows how 9 engineers reached thousands of PRs/day. The
+setup is very different from a <q>regular</q> pre-AI repo and so are the techniques
+employed: optimize for parallelism, many small tasks, focus on verification.</p>
+
+<p>The second one, GitHub Copilot runtime, shows how the runtime was ported
+in-place, piece by piece, while keeping <code>main</code> always working and not
+interfering with the work of other people that were not involved in the port.</p>
+
+<p>By now there is enough evidence that this <em>works</em>. Agents <em>can</em> undertake large
+scale projects and produce solid results. The engineering challenge moves from
+writing the code to building the system within which these agents operate.</p>
+
+<p>Here is how I set up a new project/repo now:</p>
+
+<ol>
+<li><strong>Documentation</strong>. Architecture, project details etc. This is AI-generated
+with two important caveats: I am reviewing this carefully and I do prompt the
+agent to make it easy to read/discover by other agents. E.g. rather than one
+very long doc, prefer multiple smaller ones the agents load in their context as
+needed.</li>
+<li><strong>Skills</strong>. Since agents will be building something, I want to capture the
+operational constraints in skills so they are easily repeatable.</li>
+<li><strong>Validation</strong>. The next step is to figure out exactly what to validate and how,
+and have this mechanism ready before letting the agents loose.</li>
+</ol>
+
+<p>Some other best practices: I like using a more powerful model to generate a plan
+and create the backlog. If work is properly chunked into smaller tasks, these
+can be executed by cheaper agents.</p>
+
+<p>Subagents can also review code. The first implementation might have issues but
+running one or two independent code reviews using other agents helps flush out
+some of these issues.</p>
+
+<p>I also like to spot check some of the PRs. In most cases the agents do a good
+job after a cycle of code - test - review - address review - re-test. I did
+catch some unsound proposals though. This was a good opportunity to not only
+steer that particular agent in the right direction, but also to update the
+skills to avoid future issues like this.</p>
+
+<p>As the codebase evolves, and by <q>codebase</q> I mean the skills and verification, I
+expect agents will self-correct better.</p>
+
+<p>Back to what broke:</p>
+
+<ul>
+<li><strong>Lay the project out for parallelization</strong>: As I scaled out the agents
+working concurrently on the project, they ended up stepping on each other&#39;s
+toes with merge conflicts. Turned out I had a couple of centralized files that
+all of them were touching. The fix was easy: redesign this such that each
+agent authors its own files and compose the centralized files automatically.</li>
+<li><strong>Human-centric eng sys becomes the bottleneck</strong>: My project inherited
+policies that quickly became the main source of slowdown, such as mandatory
+human sign-off and proof-of-presence (PoP) on the final iteration of every PR.
+Any change to the PR, even just merging <code>main</code>, resets PoP and requires it
+again. With dozens of agents merging concurrently, <code>main</code> moves constantly, so
+every PR effectively waits on a human to re-confirm it.</li>
+</ul>
+
+<p>For now, my swarm of agents has been happily chipping away at the project, with
+me checking in from time to time to get them unstuck when an odd issue pops up.</p>
+
+<p>But the bigger work is ahead: the whole stack, from source control, to how code
+branches and merges, to reviews and policies, to CI, needs to be rethought for
+agents.</p>
+
+</article>
+</main>
+<nav class="container post-nav" aria-label="More posts">
+<ul class="ruled-list">
+
+<li><a href="../../../2026/09/21/guardrails-guidelines-and-the-git-goldmine.html"><span><span class="dir">Previous</span>Guardrails, Guidelines, and the Git Goldmine</span><span aria-hidden="true">&larr;</span></a></li>
+
+
+<li><a href="../../../index.html"><span>All posts</span><span aria-hidden="true">&rarr;</span></a></li>
+</ul>
+</nav>
+<footer class="site-footer container">
+<span>By <a href="https://vladris.com">Vlad Rișcuția</a></span>
+<nav aria-label="Blog">
+<a href="../../../rss.xml">Subscribe</a>
+<a href="../../../index.html">Index</a>
+</nav>
+</footer>
+<script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'neutral',
+        fontFamily: '"IBM Plex Mono", ui-monospace, Menlo, monospace',
+    });
+</script>
+</body>
+</html>
